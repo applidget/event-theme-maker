@@ -291,20 +291,35 @@ describe("release", () => {
 
   it("requires a token", async (t) => {
     const { dir } = createFixtureRepo(t);
+    const api = await startFakeEventmaker(t, {});
+    const s3 = await startFakeS3(t);
 
-    const { code, output } = await runBin("release", ["-n", "child"], { cwd: dir });
+    const { code, output } = await runBin(
+      "release",
+      ["-n", "child", "--local", "--eventmakerLocalEndpoint", api.url],
+      { cwd: dir, env: { AWS_ENDPOINT_URL_S3: s3.url } }
+    );
 
     assert.equal(code, 1);
     assert.match(output, /Missing required argument: token/);
+    assert.deepEqual(api.requests, []);
   });
 
   it("refuses to release a locked theme", async (t) => {
     const { dir } = createFixtureRepo(t);
     writeFile(dir, "themes/child/.locked", "locked");
+    const api = await startFakeEventmaker(t, {});
+    const s3 = await startFakeS3(t);
 
-    const { code, output } = await runBin("release", ["-n", "child", "-t", "secret-token"], { cwd: dir });
+    const { code, output } = await runBin(
+      "release",
+      ["-n", "child", "-t", "secret-token", "--local", "--eventmakerLocalEndpoint", api.url],
+      { cwd: dir, env: { AWS_ENDPOINT_URL_S3: s3.url } }
+    );
 
     assert.equal(code, 1);
     assert.match(output, /theme child is locked/);
+    assert.deepEqual(api.requests, []);
+    assert.deepEqual(s3.uploads, []);
   });
 });

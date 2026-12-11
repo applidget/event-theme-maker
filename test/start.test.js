@@ -359,10 +359,12 @@ describe("start", () => {
 
   it("requires an event id", async (t) => {
     const { dir } = createFixtureRepo(t);
+    const api = await startFakeEventmaker(t, ROUTES);
 
-    const { code, output } = await runBin("start", ["-t", "secret-token"], { cwd: dir });
+    const { code, output } = await runBin("start", ["-t", "secret-token", "--local", "--eventmakerLocalEndpoint", api.url], { cwd: dir });
 
     assert.equal(code, 1);
     assert.match(output, /Missing required argument: eventId/);
+    assert.deepEqual(api.requests, []);
   });
 });
