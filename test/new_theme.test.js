@@ -37,6 +37,13 @@ config:
   translations: "https://EVENTMAKER_THEMES/base/config/translations.json"
   sections_groups: "https://EVENTMAKER_THEMES/base/config/sections-groups.json"
   skin: "default"
+pages:
+  - name: "My information"
+    filename: "me"
+    path_name: "me"
+    seo_title: ""
+    page_template: "index"
+    is_private: true
 `;
 
 describe("new_theme", () => {
