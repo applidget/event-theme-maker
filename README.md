@@ -139,4 +139,4 @@ by
 
 ### Tests
 
-Run `npm test`. Each test copies the themes repository in `test/fixtures/repo` to a temporary directory and runs the real commands (`validate`, `start`, `release`, `release_email`, `release_document`, `new_theme`, `new_repository`) against it, with local fake servers standing in for the Eventmaker API and S3. The `start` tests run the webpack dev server, so port 9999 must be free (stop any running `start` first). Tunnelling through ngrok is not covered, as it needs a real ngrok account.
+Run `npm test`. Each test copies the themes repository in `test/fixtures/repo` to a temporary directory and runs the real commands (`validate`, `start`, `release`, `release_email`, `release_document`, `new_theme`, `new_repository`) against it, with local fake servers standing in for the Eventmaker API and S3. The `start` tests run the webpack dev server, so port 9999 must be free (stop any running `start` first). The ngrok tunnel is tested with a stand-in for the `@ngrok/ngrok` SDK, as a real tunnel needs an ngrok account.
