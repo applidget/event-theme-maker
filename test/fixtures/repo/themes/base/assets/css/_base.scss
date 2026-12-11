@@ -1,0 +1,11 @@
+@use "variables" as *;
+
+.btn {
+  color: $primary;
+  -webkit-border-radius: $radius;
+  border-radius: $radius;
+
+  &:hover {
+    color: #000;
+  }
+}

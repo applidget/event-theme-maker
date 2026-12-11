@@ -1,0 +1,17 @@
+<!DOCTYPE html>
+<html lang="{{ locale }}">
+  <head>
+    <meta charset="utf-8">
+    <title>{{ page.seo_title | default: event.title }}</title>
+    <link rel="stylesheet" href="http://localhost:9999/main.css">
+    {% website_css_bundle %}
+  </head>
+  <body class="child {{ page.filename | prepend: 'page-' }}">
+    {% section 'header' %}
+    {% section 'promo' %}
+    {{ content_for_layout }}
+    {% section 'footer' %}
+    <script type="text/javascript" src="http://localhost:9999/main.js"></script>
+    {% website_js_bundle %}
+  </body>
+</html>

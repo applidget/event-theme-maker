@@ -12,5 +12,13 @@ module.exports = [
             }
         },
         rules: {}
+    },
+    {
+        files: ['test/fixtures/**/assets/**/*.js'],
+        languageOptions: {
+            globals: {
+                ...globals.browser
+            }
+        }
     }
 ];

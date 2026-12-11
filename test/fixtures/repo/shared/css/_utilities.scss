@@ -1,0 +1,5 @@
+@use "sass:math";
+
+.u-half {
+  width: math.div(100%, 2);
+}

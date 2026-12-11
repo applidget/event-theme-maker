@@ -1,0 +1,10 @@
+/* Vendor stylesheet imported from javascript */
+@font-face {
+  font-family: "Icons";
+  src: url("../fonts/icons.woff2") format("woff2");
+}
+
+.vendor-card {
+  -webkit-box-shadow: 0 0 1px #000;
+  box-shadow: 0 0 1px #000;
+}

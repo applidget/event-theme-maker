@@ -1,0 +1,39 @@
+key: "base"
+sections:
+  - filename: "header"
+    body_url: "https://EVENTMAKER_THEMES/base/sections/header.liquid"
+  - filename: "footer"
+    body_url: "https://EVENTMAKER_THEMES/base/sections/footer.liquid"
+layouts:
+  - filename: "theme"
+    name: "Default"
+    name_translations:
+      fr: "Par défaut"
+    body_url: "https://EVENTMAKER_THEMES/base/layouts/theme.liquid"
+  - filename: "embed"
+    name: "For iframe embedding (page content only)"
+    body_url: "https://EVENTMAKER_THEMES/base/layouts/embed.liquid"
+page_templates:
+  - filename: "index"
+    name: "Index"
+    body_url: "https://EVENTMAKER_THEMES/base/templates/index.liquid"
+snippets:
+  - filename: "button"
+    body_url: "https://EVENTMAKER_THEMES/base/snippets/button.liquid"
+config:
+  main_settings: "https://EVENTMAKER_THEMES/base/config/main_settings_schema.json"
+  presets:
+    default:
+      fr: "https://EVENTMAKER_THEMES/base/config/presets.fr.json"
+      en: "https://EVENTMAKER_THEMES/base/config/presets.en.json"
+  translations: "https://EVENTMAKER_THEMES/base/config/translations.json"
+  sections_groups: "https://EVENTMAKER_THEMES/base/config/sections-groups.json"
+  skin: "default"
+pages:
+  - name: "Homepage"
+    name_translations:
+      fr: "Accueil"
+    filename: "index"
+    path_name: "index"
+    seo_title: ""
+    page_template: "index"

@@ -55,7 +55,13 @@
     "webpack-dev-server": "^5.0.4",
     "yargs": "^18.0.0"
   },
+  "files": [
+    "bin",
+    "lib",
+    "webpack.config.js"
+  ],
   "scripts": {
-    "lint": "npx eslint '**/*.js'"
+    "lint": "npx eslint '**/*.js'",
+    "test": "node --test 'test/**/*.test.js'"
   }
 }

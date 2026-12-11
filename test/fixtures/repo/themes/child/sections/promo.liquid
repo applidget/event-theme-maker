@@ -1,0 +1,12 @@
+<section class="promo">
+  {{ section.settings.text | default: "Early bird" }}
+</section>
+
+{% schema %}
+{
+  "name": "Promo",
+  "settings": {
+    "text": { "type": "text", "label": "Text" }
+  }
+}
+{% endschema %}
