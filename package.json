@@ -38,7 +38,7 @@
     "css-minimizer-webpack-plugin": "^8.0.0",
     "fs-extra": "^11.1.0",
     "js-yaml": "^5.6.0",
-    "klaw-sync": "^7.0.0",
+    "klaw-sync": "^8.0.0",
     "liquidjs": "^10.4.0",
     "lodash": "^4.17.21",
     "mime-types": "^3.0.1",
