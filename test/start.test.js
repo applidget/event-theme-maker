@@ -1,6 +1,7 @@
 const { describe, it } = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
+const http = require("node:http");
 const path = require("node:path");
 
 const { createFixtureRepo, readFile, writeFile } = require("./support/fixture_repo");
@@ -92,6 +93,40 @@ describe("start", () => {
       assert.ok(css.includes(".btn{border-radius:4px;color:#369}"), css);
       assert.ok(css.includes(".vendor-card{box-shadow:0 0 1px #000}"), css);
       assert.match(js, /window\.etmChild\s*=\s*"promo"/);
+    });
+
+    await t.test("lets the event website load the assets from the webpack dev server", async () => {
+      const response = await fetch(`${DEV_SERVER}/main.js`, {
+        headers: { Origin: "http://website-42.lvh.me:3000", "Sec-Fetch-Site": "cross-site", "Sec-Fetch-Mode": "cors" }
+      });
+
+      assert.equal(response.status, 200);
+      assert.ok(["*", "http://website-42.lvh.me:3000"].includes(response.headers.get("access-control-allow-origin")));
+      assert.notEqual(response.headers.get("cross-origin-resource-policy"), "same-origin");
+      assert.doesNotMatch(child.output, /allowedOrigins/);
+    });
+
+    await t.test("lets the event website open the live reload socket", async () => {
+      const status = await new Promise((resolve, reject) => {
+        const request = http.request(`${DEV_SERVER}/ws`, {
+          headers: {
+            Connection: "Upgrade",
+            Upgrade: "websocket",
+            Origin: "http://website-42.lvh.me:3000",
+            "Sec-WebSocket-Version": "13",
+            "Sec-WebSocket-Key": "dGhlIHNhbXBsZSBub25jZQ=="
+          }
+        });
+        request.on("upgrade", (response, socket) => {
+          socket.destroy();
+          resolve(response.statusCode);
+        });
+        request.on("response", response => resolve(response.statusCode));
+        request.on("error", reject);
+        request.end();
+      });
+
+      assert.equal(status, 101);
     });
 
     await t.test("answers on the root path of the local server", async () => {
