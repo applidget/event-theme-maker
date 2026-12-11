@@ -31,7 +31,6 @@
     "@babel/core": "^8.1.5",
     "@babel/preset-env": "^8.1.5",
     "@ngrok/ngrok": "^1.8.1",
-    "async": "^3.2.4",
     "autoprefixer": "^10.4.13",
     "babel-loader": "^10.0.0",
     "chokidar": "6.0.1",
