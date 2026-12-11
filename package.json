@@ -33,7 +33,7 @@
     "async": "^3.2.4",
     "autoprefixer": "^10.4.13",
     "babel-loader": "^10.0.0",
-    "chokidar": "5.0.0",
+    "chokidar": "6.0.1",
     "css-loader": "^7.1.2",
     "css-minimizer-webpack-plugin": "^8.0.0",
     "fs-extra": "^11.1.0",
