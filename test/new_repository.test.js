@@ -80,6 +80,18 @@ describe("new_repository", () => {
     assert.equal(git(target, "log", "--format=%s"), "initial commit");
   });
 
+  it("creates a repository from a themes repository without shared assets", async (t) => {
+    const { dir } = createFixtureRepo(t);
+    fs.rmSync(path.join(dir, "shared"), { recursive: true });
+    const target = path.join(createTmpDir(t), "customer-themes");
+
+    const { code, output } = await runBin("new_repository", ["-b", "base", "-p", target], { cwd: dir });
+
+    assert.equal(code, 0, output);
+    assert.equal(fs.existsSync(path.join(target, "shared")), false);
+    assert.ok(fs.existsSync(path.join(target, "themes/base/specs.yml")));
+  });
+
   it("refuses a path inside the current directory", async (t) => {
     const { dir } = createFixtureRepo(t);
 

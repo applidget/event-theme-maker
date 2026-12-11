@@ -72,6 +72,37 @@ describe("validate", () => {
     assert.match(output, /Invalid JSON themes\/child\/sections\/promo\.liquid/);
   });
 
+  it("reports a section schema that is not a JSON object", async (t) => {
+    const { dir } = createFixtureRepo(t);
+    writeFile(dir, "themes/child/sections/promo.liquid", "<section></section>\n{% schema %}[\"not\", \"an\", \"object\"]{% endschema %}\n");
+
+    const { code, output } = await runBin("validate", ["-n", "child"], { cwd: dir });
+
+    assert.equal(code, 1);
+    assert.match(output, /❌ invalid JSON\n/);
+  });
+
+  it("reads the theme from a config file", async (t) => {
+    const { dir } = createFixtureRepo(t);
+    writeFile(dir, "etm-config.json", JSON.stringify({ theme: "child" }));
+
+    const { code, output } = await runBin("validate", ["--config", "./etm-config.json"], { cwd: dir });
+
+    assert.equal(code, 0, output);
+    assert.match(output, /Validating theme child/);
+    assert.doesNotMatch(output, /Validating theme base/);
+  });
+
+  it("reads the theme from the ETM_THEME environment variable", async (t) => {
+    const { dir } = createFixtureRepo(t);
+
+    const { code, output } = await runBin("validate", [], { cwd: dir, env: { ETM_THEME: "child" } });
+
+    assert.equal(code, 0, output);
+    assert.match(output, /Validating theme child/);
+    assert.doesNotMatch(output, /Validating theme base/);
+  });
+
   it("reports a file declared in specs.yml that does not exist", async (t) => {
     const { dir } = createFixtureRepo(t);
     fs.rmSync(path.join(dir, "themes/base/snippets/button.liquid"));

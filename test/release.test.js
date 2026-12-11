@@ -36,6 +36,8 @@ describe("release", () => {
     const assetsKey = `builds/child/assets-${rev}`;
     const upload = (key) => s3.uploads.find(u => u.key === key);
     const svgUpload = s3.uploads.find(u => u.key.endsWith(".svg"));
+    const pngUpload = s3.uploads.find(u => u.key.endsWith(".png"));
+    const fontUpload = s3.uploads.find(u => u.key.endsWith(".woff2"));
 
     await t.test("fetches release credentials for the theme", () => {
       assert.deepEqual(api.requests.map(r => [r.route, r.query]), [
@@ -46,6 +48,8 @@ describe("release", () => {
     await t.test("uploads the bundle and the built assets publicly to the CMS bucket", () => {
       assert.deepEqual(s3.uploads.map(u => u.key).sort(), [
         `${assetsKey}/${path.basename(svgUpload.key)}`,
+        `${assetsKey}/${path.basename(pngUpload.key)}`,
+        `${assetsKey}/${path.basename(fontUpload.key)}`,
         `${assetsKey}/main.css`,
         `${assetsKey}/main.js`,
         `${assetsKey}/main.js.LICENSE.txt`,
@@ -63,10 +67,17 @@ describe("release", () => {
       assert.equal(upload(`${assetsKey}/main.js`).contentType, "text/javascript");
       assert.equal(upload(`${assetsKey}/main.css`).contentType, "text/css");
       assert.equal(svgUpload.contentType, "image/svg+xml");
+      assert.equal(pngUpload.contentType, "image/png");
+      assert.equal(fontUpload.contentType, "font/woff2");
     });
 
     await t.test("bundles the javascript of the theme and the themes it imports", async () => {
-      const context = { jQuery: { fn: { jquery: "3.7.1" } }, etmSettings: { name: "Ada" } };
+      const scriptUrl = `https://cms-assets.eventmaker.io/${assetsKey}/main.js`;
+      const context = {
+        jQuery: { fn: { jquery: "3.7.1" } },
+        etmSettings: { name: "Ada" },
+        document: { currentScript: { tagName: "SCRIPT", src: scriptUrl } }
+      };
       context.window = context;
       vm.runInNewContext(upload(`${assetsKey}/main.js`).body.toString(), context);
 
@@ -76,16 +87,24 @@ describe("release", () => {
       assert.equal(context.etmFixture.jquery, "3.7.1");
       assert.equal(context.etmFixture.countdown, "1:30");
       assert.equal(context.etmFixture.dispatched, "dispatched:ready");
+      assert.equal(context.etmFixture.logo, `https://cms-assets.eventmaker.io/${assetsKey}/${path.basename(pngUpload.key)}`);
       assert.equal(await context.etmFixture.loaded, "Ada");
     });
 
     await t.test("transpiles the theme javascript down to ES5", () => {
       const js = upload(`${assetsKey}/main.js`).body.toString();
 
-      [/\?\./, /\?\?/, /\bclass\s*[\w$]*\s*\{/,/#prefix/, /\basync\b/, /`/].forEach(syntax => {
+      [/etmSettings\?\./, /\?\?/, /\bclass\s*[\w$]*\s*\{/, /#prefix/, /\basync\b/, /`/].forEach(syntax => {
         assert.doesNotMatch(js, syntax);
       });
-      assert.match(js, /"dispatched:"\.concat\(/);
+      [
+        /null===\(\w=window\.etmSettings\)\|\|void 0===\w\?void 0:\w\.name/,
+        /null!=\w\?\w:"guest"/,
+        /new WeakMap/,
+        /Cannot call a class as a function/,
+        /GeneratorFunction/,
+        /"dispatched:"\.concat\(/
+      ].forEach(transpiled => assert.match(js, transpiled));
     });
 
     await t.test("compiles, prefixes and minifies the stylesheets", () => {
@@ -97,15 +116,20 @@ describe("release", () => {
         ".btn{border-radius:4px;color:#369}",
         ".btn:hover{color:#000}",
         `.hero{background-image:url(${path.basename(svgUpload.key)})}`,
-        ".promo{font-weight:700}"
+        ".promo{font-weight:700}",
+        `@font-face{font-family:Icons;src:url(${path.basename(fontUpload.key)}) format("woff2")}`,
+        ".vendor-card{box-shadow:0 0 1px #000}"
       ].forEach(rule => assert.ok(css.includes(rule), `expected ${rule} in ${css}`));
       assert.doesNotMatch(css, /-webkit-border-radius/);
+      assert.doesNotMatch(css, /-webkit-box-shadow/);
       assert.doesNotMatch(css, /\/\*/);
       assert.doesNotMatch(css, /\n\s/);
     });
 
-    await t.test("emits the images referenced by the stylesheets", () => {
+    await t.test("emits the images and fonts referenced by the stylesheets and the javascript", () => {
       assert.equal(svgUpload.body.toString(), readFile(dir, "shared/img/arrow.svg"));
+      assert.equal(pngUpload.body.toString(), readFile(dir, "themes/base/assets/img/logo.png"));
+      assert.equal(fontUpload.body.toString(), readFile(dir, "themes/base/assets/fonts/icons.woff2"));
     });
 
     await t.test("bundles the theme files with the files it takes from other themes", () => {
@@ -181,6 +205,97 @@ describe("release", () => {
     assert.equal(code, 1);
     assert.match(output, /Undefined variable/);
     assert.deepEqual(s3.uploads, []);
+  });
+
+  it("fails when S3 refuses an upload", async (t) => {
+    const { dir } = createFixtureRepo(t);
+    const api = await startFakeEventmaker(t, { [CREDENTIALS_ROUTE]: { status: 200, body: { credentials: CREDENTIALS } } });
+    const s3 = await startFakeS3(t, { denied: true });
+
+    const { code, output } = await runBin(
+      "release",
+      ["-n", "child", "-t", "secret-token", "--local", "--eventmakerLocalEndpoint", api.url],
+      { cwd: dir, env: { AWS_ENDPOINT_URL_S3: s3.url } }
+    );
+
+    assert.equal(code, 1);
+    assert.match(output, /error uploading file:/);
+    assert.doesNotMatch(output, /has been released/);
+  });
+
+  it("fails outside of a git repository", async (t) => {
+    const { dir } = createFixtureRepo(t, { withGit: false });
+    const api = await startFakeEventmaker(t, { [CREDENTIALS_ROUTE]: { status: 200, body: { credentials: CREDENTIALS } } });
+    const s3 = await startFakeS3(t);
+
+    const { code, output } = await runBin(
+      "release",
+      ["-n", "child", "-t", "secret-token", "--local", "--eventmakerLocalEndpoint", api.url],
+      { cwd: dir, env: { AWS_ENDPOINT_URL_S3: s3.url, GIT_CEILING_DIRECTORIES: path.dirname(dir) } }
+    );
+
+    assert.equal(code, 1);
+    assert.match(output, /error getting git revision/);
+    assert.deepEqual(s3.uploads, []);
+  });
+
+  it("rejects a self-signed certificate unless --insecure is given", async (t) => {
+    const { dir } = createFixtureRepo(t);
+    const api = await startFakeEventmaker(t, { [CREDENTIALS_ROUTE]: { status: 200, body: { credentials: CREDENTIALS } } }, { tls: true });
+    const s3 = await startFakeS3(t);
+    const args = ["-n", "child", "-t", "secret-token", "--local", "--eventmakerLocalEndpoint", api.url];
+    const options = { cwd: dir, env: { AWS_ENDPOINT_URL_S3: s3.url } };
+
+    const secure = await runBin("release", args, options);
+    assert.equal(secure.code, 1);
+    assert.match(secure.output, /error fetching release credentials/);
+    assert.deepEqual(api.requests, []);
+
+    const insecure = await runBin("release", [...args, "--insecure"], options);
+    assert.equal(insecure.code, 0, insecure.output);
+    assert.match(insecure.output, /SSL certificate verification is disabled/);
+    assert.deepEqual(api.requests.map(r => r.route), [CREDENTIALS_ROUTE]);
+  });
+
+  it("reads its options from a config file", async (t) => {
+    const { dir } = createFixtureRepo(t);
+    const api = await startFakeEventmaker(t, { [CREDENTIALS_ROUTE]: { status: 200, body: { credentials: CREDENTIALS } } });
+    const s3 = await startFakeS3(t);
+    writeFile(dir, "etm-local-config.json", JSON.stringify({ token: "config-token", local: true, eventmakerLocalEndpoint: api.url }));
+
+    const { code, output } = await runBin("release", ["-n", "child", "--config", "./etm-local-config.json"], { cwd: dir, env: { AWS_ENDPOINT_URL_S3: s3.url } });
+
+    assert.equal(code, 0, output);
+    assert.deepEqual(api.requests.map(r => r.query), [{ auth_token: "config-token", theme_name: "child" }]);
+  });
+
+  it("reads its options from ETM_ environment variables", async (t) => {
+    const { dir } = createFixtureRepo(t);
+    const api = await startFakeEventmaker(t, { [CREDENTIALS_ROUTE]: { status: 200, body: { credentials: CREDENTIALS } } });
+    const s3 = await startFakeS3(t);
+
+    const { code, output } = await runBin("release", [], {
+      cwd: dir,
+      env: {
+        AWS_ENDPOINT_URL_S3: s3.url,
+        ETM_THEME: "child",
+        ETM_TOKEN: "env-token",
+        ETM_LOCAL: "true",
+        ETM_EVENTMAKER_LOCAL_ENDPOINT: api.url
+      }
+    });
+
+    assert.equal(code, 0, output);
+    assert.deepEqual(api.requests.map(r => r.query), [{ auth_token: "env-token", theme_name: "child" }]);
+  });
+
+  it("requires a token", async (t) => {
+    const { dir } = createFixtureRepo(t);
+
+    const { code, output } = await runBin("release", ["-n", "child"], { cwd: dir });
+
+    assert.equal(code, 1);
+    assert.match(output, /Missing required argument: token/);
   });
 
   it("refuses to release a locked theme", async (t) => {

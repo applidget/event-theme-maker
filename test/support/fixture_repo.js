@@ -33,10 +33,13 @@ const installDependencies = (dir) => {
     .forEach(name => fs.symlinkSync(path.join(ETM_NODE_MODULES, name), path.join(nodeModules, name)));
 };
 
-const createFixtureRepo = (t) => {
+const createFixtureRepo = (t, { withGit = true } = {}) => {
   const dir = createTmpDir(t);
   fs.cpSync(path.join(FIXTURES, "repo"), dir, { recursive: true });
   installDependencies(dir);
+  if (!withGit) {
+    return { dir };
+  }
   git(dir, "init", "--quiet");
   git(dir, "add", ".");
   git(dir, "commit", "--quiet", "--no-gpg-sign", "-m", "fixture");

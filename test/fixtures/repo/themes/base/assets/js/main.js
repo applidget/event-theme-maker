@@ -2,6 +2,8 @@ import $ from "jquery";
 import uiName from "etm-fixture-ui";
 import dispatch from "../../../../shared/js/dispatch";
 import { countdown } from "./countdown";
+import logoUrl from "../img/logo.png";
+import "../css/vendor.css";
 
 const labels = require("../data/labels.json");
 
@@ -21,5 +23,6 @@ window.etmFixture = {
   jquery: $.fn.jquery,
   countdown: countdown(90),
   dispatched: dispatch("ready"),
+  logo: logoUrl,
   loaded: loadName()
 };

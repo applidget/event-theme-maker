@@ -1,9 +1,24 @@
+const fs = require("node:fs");
 const http = require("node:http");
+const https = require("node:https");
 const net = require("node:net");
+const path = require("node:path");
 
-const listen = (t, handler) => {
+const TLS_DIR = path.join(__dirname, "..", "fixtures", "tls");
+
+const createServer = (tls, requestListener) => {
+  if (!tls) {
+    return http.createServer(requestListener);
+  }
+  return https.createServer({
+    key: fs.readFileSync(path.join(TLS_DIR, "key.pem")),
+    cert: fs.readFileSync(path.join(TLS_DIR, "cert.pem"))
+  }, requestListener);
+};
+
+const listen = (t, handler, { tls = false } = {}) => {
   return new Promise(resolve => {
-    const server = http.createServer((req, res) => {
+    const server = createServer(tls, (req, res) => {
       const chunks = [];
       req.on("data", chunk => chunks.push(chunk));
       req.on("end", () => handler(req, Buffer.concat(chunks), res));
@@ -13,12 +28,12 @@ const listen = (t, handler) => {
         server.close(done);
         server.closeAllConnections();
       }));
-      resolve(`http://127.0.0.1:${server.address().port}`);
+      resolve(`${tls ? "https" : "http"}://127.0.0.1:${server.address().port}`);
     });
   });
 };
 
-const startFakeEventmaker = async (t, routes) => {
+const startFakeEventmaker = async (t, routes, { tls = false } = {}) => {
   const requests = [];
 
   const url = await listen(t, (req, body, res) => {
@@ -39,12 +54,15 @@ const startFakeEventmaker = async (t, routes) => {
     res.statusCode = response.status;
     res.setHeader("Content-Type", "application/json");
     res.end(response.body === undefined ? "" : JSON.stringify(response.body));
-  });
+  }, { tls });
 
   return { url, requests };
 };
 
-const startFakeS3 = async (t) => {
+const ACCESS_DENIED = `<?xml version="1.0" encoding="UTF-8"?>
+<Error><Code>AccessDenied</Code><Message>Access Denied</Message></Error>`;
+
+const startFakeS3 = async (t, { denied = false } = {}) => {
   const uploads = [];
 
   const url = await listen(t, (req, body, res) => {
@@ -58,6 +76,11 @@ const startFakeS3 = async (t) => {
       contentType: req.headers["content-type"],
       body
     });
+    if (denied) {
+      res.statusCode = 403;
+      res.setHeader("Content-Type", "application/xml");
+      return res.end(ACCESS_DENIED);
+    }
     res.setHeader("ETag", "\"fake\"");
     res.end();
   });
