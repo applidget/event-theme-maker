@@ -2,6 +2,7 @@ const { describe, it } = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const http = require("node:http");
+const os = require("node:os");
 const path = require("node:path");
 
 const { createFixtureRepo, readFile, writeFile } = require("./support/fixture_repo");
@@ -144,6 +145,47 @@ describe("start", () => {
       assert.equal(response.headers.get("access-control-allow-origin"), "*");
       assert.ok(liquid.includes(`href="${localServer}/main.css"`), liquid);
       assert.ok(liquid.includes(`src="${localServer}/main.js"`), liquid);
+    });
+
+    await t.test("does not serve files outside the repository", async (st) => {
+      const outsideName = `outside-${path.basename(dir)}.txt`;
+      const outsideFile = path.join(path.dirname(dir), outsideName);
+      fs.writeFileSync(outsideFile, "outside secret");
+      st.after(() => fs.rmSync(outsideFile, { force: true }));
+
+      const responses = await Promise.all([`/../${outsideName}`, `/themes/../../${outsideName}`].map(requestPath => new Promise((resolve, reject) => {
+        http.get({ host: "127.0.0.1", port: new URL(localServer).port, path: requestPath }, response => {
+          let body = "";
+          response.on("data", chunk => body += chunk);
+          response.on("end", () => resolve({ status: response.statusCode, body }));
+        }).on("error", reject);
+      })));
+
+      responses.forEach(({ status, body }) => {
+        assert.equal(status, 404);
+        assert.doesNotMatch(body, /outside secret/);
+      });
+    });
+
+    await t.test("does not serve hidden files of the repository", async () => {
+      writeFile(dir, ".env", "ETM_TOKEN=secret-token\n");
+
+      const responses = await Promise.all(["/.env", "/.git/config"].map(requestPath => fetch(`${localServer}${requestPath}`)));
+
+      for (const response of responses) {
+        assert.equal(response.status, 404);
+        assert.doesNotMatch(await response.text(), /secret-token|\[core\]/);
+      }
+    });
+
+    await t.test("listens on the loopback interface only", async () => {
+      const externalAddresses = Object.values(os.networkInterfaces()).flat()
+        .filter(({ family, internal }) => family === "IPv4" && !internal)
+        .map(({ address }) => address);
+
+      for (const address of externalAddresses) {
+        await assert.rejects(fetch(`http://${address}:${new URL(localServer).port}/`));
+      }
     });
 
     await t.test("proxies the compiled assets to the webpack dev server", async () => {
