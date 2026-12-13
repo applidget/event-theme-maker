@@ -52,6 +52,14 @@ const prepare = async (t, { routes: overrides = {}, setup = () => {} } = {}) => 
   return { dir, api, routes, baseArgs: ["-t", "secret-token", ...baseArgs], configArgs: baseArgs, localServer: `http://localhost:${port}` };
 };
 
+const rawGet = (server, requestPath) => new Promise((resolve, reject) => {
+  http.get({ host: "127.0.0.1", port: new URL(server).port, path: requestPath }, response => {
+    let body = "";
+    response.on("data", chunk => body += chunk);
+    response.on("end", () => resolve({ status: response.statusCode, body }));
+  }).on("error", reject);
+});
+
 const startDevelopment = async (t, { args = [], ...options } = {}) => {
   const prepared = await prepare(t, options);
   const child = spawnBin("start", [...prepared.baseArgs, ...args], { cwd: prepared.dir });
@@ -153,18 +161,26 @@ describe("start", () => {
       fs.writeFileSync(outsideFile, "outside secret");
       st.after(() => fs.rmSync(outsideFile, { force: true }));
 
-      const responses = await Promise.all([`/../${outsideName}`, `/themes/../../${outsideName}`].map(requestPath => new Promise((resolve, reject) => {
-        http.get({ host: "127.0.0.1", port: new URL(localServer).port, path: requestPath }, response => {
-          let body = "";
-          response.on("data", chunk => body += chunk);
-          response.on("end", () => resolve({ status: response.statusCode, body }));
-        }).on("error", reject);
-      })));
+      const responses = await Promise.all([`/../${outsideName}`, `/themes/../../${outsideName}`].map(requestPath => rawGet(localServer, requestPath)));
 
       responses.forEach(({ status, body }) => {
         assert.equal(status, 404);
         assert.doesNotMatch(body, /outside secret/);
       });
+    });
+
+    await t.test("serves the theme files requested with a doubled slash", async () => {
+      const { status, body } = await rawGet(localServer, "//themes/child/layouts/theme.liquid");
+
+      assert.equal(status, 200);
+      assert.ok(body.includes(`href="${localServer}/main.css"`), body);
+    });
+
+    await t.test("keeps running after a request it cannot parse as a URL", async () => {
+      await Promise.allSettled(["//a:b/x", "//:", "//%/x"].map(requestPath => rawGet(localServer, requestPath)));
+
+      const response = await fetch(`${localServer}/themes/child/layouts/theme.liquid`);
+      assert.equal(response.status, 200);
     });
 
     await t.test("does not serve hidden files of the repository", async () => {
