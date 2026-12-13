@@ -204,6 +204,18 @@ describe("start", () => {
       assert.doesNotMatch(await packageFile.text(), /"name": "yargs"/);
     });
 
+    await t.test("does not follow a symbolic link out of the repository", async (st) => {
+      const outsideDir = fs.mkdtempSync(path.join(os.tmpdir(), "etm-outside-"));
+      st.after(() => fs.rmSync(outsideDir, { recursive: true, force: true }));
+      fs.writeFileSync(path.join(outsideDir, "id_rsa"), "outside private key");
+      fs.symlinkSync(outsideDir, path.join(dir, "themes/child/assets/linked"));
+
+      const { status, body } = await rawGet(localServer, "/themes/child/assets/linked/id_rsa");
+
+      assert.equal(status, 404);
+      assert.doesNotMatch(body, /outside private key/);
+    });
+
     await t.test("listens on the loopback interface only", async () => {
       const externalAddresses = Object.values(os.networkInterfaces()).flat()
         .filter(({ family, internal }) => family === "IPv4" && !internal)
