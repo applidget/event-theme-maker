@@ -194,6 +194,16 @@ describe("start", () => {
       }
     });
 
+    await t.test("does not serve repository files outside the theme folders", async () => {
+      writeFile(dir, "etm-local-config.json", JSON.stringify({ token: "config-token" }));
+
+      const config = await fetch(`${localServer}/etm-local-config.json`);
+      const packageFile = await fetch(`${localServer}/node_modules/yargs/package.json`);
+
+      assert.doesNotMatch(await config.text(), /config-token/);
+      assert.doesNotMatch(await packageFile.text(), /"name": "yargs"/);
+    });
+
     await t.test("listens on the loopback interface only", async () => {
       const externalAddresses = Object.values(os.networkInterfaces()).flat()
         .filter(({ family, internal }) => family === "IPv4" && !internal)
