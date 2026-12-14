@@ -32,10 +32,10 @@ module.exports = (env) => ({
         test: /\.m?js$/,
         exclude: /(node_modules)/,
         use: {
-          loader: "babel-loader",
+          loader: require.resolve("babel-loader"),
           options: {
             targets: ">= 0%",
-            presets: ["@babel/preset-env"],
+            presets: [require.resolve("@babel/preset-env")],
           },
         },
       },
@@ -44,15 +44,15 @@ module.exports = (env) => ({
         use: [
           MiniCssExtractPlugin.loader,
           {
-            loader: "css-loader",
+            loader: require.resolve("css-loader"),
             options: { importLoaders: 1 },
           },
           {
-            loader: "postcss-loader",
+            loader: require.resolve("postcss-loader"),
             options: {
               postcssOptions: {
                 plugins: [
-                  ["autoprefixer"],
+                  [require.resolve("autoprefixer")],
                 ],
               },
             },
@@ -64,24 +64,24 @@ module.exports = (env) => ({
         use: [
           MiniCssExtractPlugin.loader,
           {
-            loader: "css-loader",
+            loader: require.resolve("css-loader"),
             options: { importLoaders: 1 },
           },
           {
-            loader: "postcss-loader",
+            loader: require.resolve("postcss-loader"),
             options: {
               postcssOptions: {
                 plugins: [
-                  ["autoprefixer"]
+                  [require.resolve("autoprefixer")]
                 ],
               },
             },
           },
           {
-            loader: "resolve-url-loader"
+            loader: require.resolve("resolve-url-loader")
           },
           {
-            loader: "sass-loader",
+            loader: require.resolve("sass-loader"),
             options: {
               sourceMap: true,
             },
