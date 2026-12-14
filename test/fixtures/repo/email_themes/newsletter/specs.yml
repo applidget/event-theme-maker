@@ -1,0 +1,7 @@
+key: "newsletter"
+displayed_name: "Newsletter"
+sections:
+  - filename: "banner"
+    body_url: "https://EVENTMAKER_EMAIL_THEMES/newsletter/sections/banner.liquid"
+config:
+  translations: "https://EVENTMAKER_EMAIL_THEMES/newsletter/config/translations.json"

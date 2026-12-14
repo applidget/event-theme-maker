@@ -1,0 +1,5 @@
+key: "badge"
+displayed_name: "Badge"
+sections:
+  - filename: "title"
+    body_url: "https://EVENTMAKER_DOCUMENT_THEMES/badge/sections/title.liquid"

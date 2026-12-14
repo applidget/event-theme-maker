@@ -34,6 +34,7 @@ module.exports = (env) => ({
         use: {
           loader: "babel-loader",
           options: {
+            targets: ">= 0%",
             presets: ["@babel/preset-env"],
           },
         },

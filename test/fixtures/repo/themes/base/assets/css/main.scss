@@ -1,0 +1,7 @@
+/* Third party */
+@use "etm-fixture-ui/core" as ui;
+@use "../../../../shared/css/utilities" as shared-utilities;
+
+/* Base CSS */
+@use "./base";
+@use "./sections/hero";

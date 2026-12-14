@@ -1,0 +1,20 @@
+<header class="header">
+  {% if section.settings.title != blank %}
+    <h1>{{ section.settings.title | escape }}</h1>
+  {% endif %}
+  {% for link in section.settings.links %}
+    {% include 'button', label: link.label, url: link.url %}
+  {% endfor %}
+  {% registration_form %}
+    <button type="submit">{{ "register" | t }}</button>
+  {% endregistration_form %}
+</header>
+
+{% schema %}
+{
+  "name": "Header",
+  "settings": {
+    "title": { "type": "text", "label": "Title", "default": "Welcome" }
+  }
+}
+{% endschema %}
