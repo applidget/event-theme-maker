@@ -174,6 +174,23 @@ describe("release", () => {
     });
   });
 
+  it("builds when the project's package manager keeps the build tools nested", async (t) => {
+    const { dir } = createFixtureRepo(t);
+    ["babel-loader", "@babel", "css-loader", "postcss-loader", "resolve-url-loader", "sass-loader", "autoprefixer"]
+      .forEach(name => fs.unlinkSync(path.join(dir, "node_modules", name)));
+    const api = await startFakeEventmaker(t, { [CREDENTIALS_ROUTE]: { status: 200, body: { credentials: CREDENTIALS } } });
+    const s3 = await startFakeS3(t);
+
+    const { code, output } = await runBin(
+      "release",
+      ["-n", "child", "-t", "secret-token", "--local", "--eventmakerLocalEndpoint", api.url],
+      { cwd: dir, env: { AWS_ENDPOINT_URL_S3: s3.url } }
+    );
+
+    assert.equal(code, 0, output);
+    assert.ok(s3.uploads.some(u => u.key.endsWith("/main.css")));
+  });
+
   it("fails without uploading when the credentials are refused", async (t) => {
     const { dir } = createFixtureRepo(t);
     const api = await startFakeEventmaker(t, { [CREDENTIALS_ROUTE]: { status: 401, body: { error: "not allowed" } } });
