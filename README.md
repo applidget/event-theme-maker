@@ -60,6 +60,8 @@ When you run `release_document`
 
 When you run `validate` we perform a bunch of validations to help you build themes that runs nicely on Eventmaker
 
+The Liquid tags accepted by `validate` are read from Eventmaker (`GET /api/v1/liquid_tags.json`, no token needed), so a tag added to Eventmaker is accepted without upgrading this package. When Eventmaker cannot be reached, `validate` prints a warning and only accepts the tags bundled with this package. Use `--local` (and `--eventmakerLocalEndpoint`) to read the tags from an Eventmaker running on your machine.
+
 When you run `new_theme` we create an empty theme based on the one you chose.
 
 Only a member of Eventmaker's team should run `new_repository`. It's used to create a new repository for customers wishing to develop their own Eventmaker themes 😊.
