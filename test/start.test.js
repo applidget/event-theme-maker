@@ -2,6 +2,7 @@ const { describe, it } = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const http = require("node:http");
+const os = require("node:os");
 const path = require("node:path");
 
 const { createFixtureRepo, readFile, writeFile } = require("./support/fixture_repo");
@@ -50,6 +51,14 @@ const prepare = async (t, { routes: overrides = {}, setup = () => {} } = {}) => 
   const baseArgs = ["-e", "42", "--local", "--eventmakerLocalEndpoint", api.url, "-p", String(port)];
   return { dir, api, routes, baseArgs: ["-t", "secret-token", ...baseArgs], configArgs: baseArgs, localServer: `http://localhost:${port}` };
 };
+
+const rawGet = (server, requestPath) => new Promise((resolve, reject) => {
+  http.get({ host: "127.0.0.1", port: new URL(server).port, path: requestPath }, response => {
+    let body = "";
+    response.on("data", chunk => body += chunk);
+    response.on("end", () => resolve({ status: response.statusCode, body }));
+  }).on("error", reject);
+});
 
 const startDevelopment = async (t, { args = [], ...options } = {}) => {
   const prepared = await prepare(t, options);
@@ -144,6 +153,77 @@ describe("start", () => {
       assert.equal(response.headers.get("access-control-allow-origin"), "*");
       assert.ok(liquid.includes(`href="${localServer}/main.css"`), liquid);
       assert.ok(liquid.includes(`src="${localServer}/main.js"`), liquid);
+    });
+
+    await t.test("does not serve files outside the repository", async (st) => {
+      const outsideName = `outside-${path.basename(dir)}.txt`;
+      const outsideFile = path.join(path.dirname(dir), outsideName);
+      fs.writeFileSync(outsideFile, "outside secret");
+      st.after(() => fs.rmSync(outsideFile, { force: true }));
+
+      const responses = await Promise.all([`/../${outsideName}`, `/themes/../../${outsideName}`].map(requestPath => rawGet(localServer, requestPath)));
+
+      responses.forEach(({ status, body }) => {
+        assert.equal(status, 404);
+        assert.doesNotMatch(body, /outside secret/);
+      });
+    });
+
+    await t.test("serves the theme files requested with a doubled slash", async () => {
+      const { status, body } = await rawGet(localServer, "//themes/child/layouts/theme.liquid");
+
+      assert.equal(status, 200);
+      assert.ok(body.includes(`href="${localServer}/main.css"`), body);
+    });
+
+    await t.test("keeps running after a request it cannot parse as a URL", async () => {
+      await Promise.allSettled(["//a:b/x", "//:", "//%/x"].map(requestPath => rawGet(localServer, requestPath)));
+
+      const response = await fetch(`${localServer}/themes/child/layouts/theme.liquid`);
+      assert.equal(response.status, 200);
+    });
+
+    await t.test("does not serve hidden files of the repository", async () => {
+      writeFile(dir, ".env", "ETM_TOKEN=secret-token\n");
+
+      const responses = await Promise.all(["/.env", "/.git/config"].map(requestPath => fetch(`${localServer}${requestPath}`)));
+
+      for (const response of responses) {
+        assert.equal(response.status, 404);
+        assert.doesNotMatch(await response.text(), /secret-token|\[core\]/);
+      }
+    });
+
+    await t.test("does not serve repository files outside the theme folders", async () => {
+      writeFile(dir, "etm-local-config.json", JSON.stringify({ token: "config-token" }));
+
+      const config = await fetch(`${localServer}/etm-local-config.json`);
+      const packageFile = await fetch(`${localServer}/node_modules/yargs/package.json`);
+
+      assert.doesNotMatch(await config.text(), /config-token/);
+      assert.doesNotMatch(await packageFile.text(), /"name": "yargs"/);
+    });
+
+    await t.test("does not follow a symbolic link out of the repository", async (st) => {
+      const outsideDir = fs.mkdtempSync(path.join(os.tmpdir(), "etm-outside-"));
+      st.after(() => fs.rmSync(outsideDir, { recursive: true, force: true }));
+      fs.writeFileSync(path.join(outsideDir, "id_rsa"), "outside private key");
+      fs.symlinkSync(outsideDir, path.join(dir, "themes/child/assets/linked"));
+
+      const { status, body } = await rawGet(localServer, "/themes/child/assets/linked/id_rsa");
+
+      assert.equal(status, 404);
+      assert.doesNotMatch(body, /outside private key/);
+    });
+
+    await t.test("listens on the loopback interface only", async () => {
+      const externalAddresses = Object.values(os.networkInterfaces()).flat()
+        .filter(({ family, internal }) => family === "IPv4" && !internal)
+        .map(({ address }) => address);
+
+      for (const address of externalAddresses) {
+        await assert.rejects(fetch(`http://${address}:${new URL(localServer).port}/`));
+      }
     });
 
     await t.test("proxies the compiled assets to the webpack dev server", async () => {
